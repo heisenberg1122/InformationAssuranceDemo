@@ -1,9 +1,38 @@
 /**
+ * ============================================================================
  * EdDSA (Ed25519) Web Implementation
- * Uses Web Crypto API for browser-based cryptographic operations
+ * Customer Evaluation System - Canteen Services
+ * ============================================================================
+ * 
+ * This file implements the EdDSA (Edwards-curve Digital Signature Algorithm)
+ * using the Web Crypto API for browser-based cryptographic operations.
+ * 
+ * APPLICATION CONTEXT:
+ * - Domain: Canteen Customer Satisfaction/Evaluation System
+ * - Purpose: Securely sign and verify customer feedback
+ * - Use Cases: Rating authentication, feedback integrity, audit trails
+ * 
+ * ALGORITHM OVERVIEW:
+ * EdDSA is a modern digital signature scheme based on elliptic curves.
+ * It provides three security properties:
+ *   1. AUTHENTICATION - Proves WHO signed the message
+ *   2. INTEGRITY - Proves message was NOT modified
+ *   3. NON-REPUDIATION - Signer CANNOT deny signing
+ * 
+ * MATHEMATICAL FOUNDATION:
+ * - Curve: Twisted Edwards curve (-x² + y² = 1 + d·x²·y²)
+ * - Field: Prime field GF(2^255 - 19)
+ * - Base Point: Standard generator B on Curve25519
+ * - Order: L = 2^252 + 27742317777372353535851937790883648493
+ * 
+ * CRYPTOGRAPHIC OPERATIONS:
+ * 1. Key Generation: seed → SHA-512 → clamp → scalar mult → public key
+ * 2. Signing: (private key, message) → deterministic signature
+ * 3. Verification: (public key, message, signature) → valid/invalid
  * 
  * @author Information Assurance Project
  * @date March 9, 2026
+ * @context Canteen Customer Evaluation System
  */
 
 // Global state to store generated keys
@@ -17,9 +46,21 @@ let globalKeys = {
 // ============================================================================
 // UTILITY FUNCTIONS
 // ============================================================================
+// Helper functions for data conversion and clipboard operations.
+// These support the main cryptographic operations by handling
+// data format transformations between hex strings and byte arrays.
+// ============================================================================
 
 /**
  * Convert ArrayBuffer to hexadecimal string
+ * 
+ * Used to display cryptographic keys and signatures in a readable format.
+ * Each byte (0-255) is converted to a two-character hex representation (00-ff).
+ * 
+ * Example: [0x1a, 0x2b, 0x3c] → "1a2b3c"
+ * 
+ * @param {ArrayBuffer} buffer - Binary data to convert
+ * @returns {string} Hexadecimal string representation
  */
 function bufferToHex(buffer) {
     return Array.from(new Uint8Array(buffer))
@@ -29,6 +70,14 @@ function bufferToHex(buffer) {
 
 /**
  * Convert hexadecimal string to ArrayBuffer
+ * 
+ * Used to import keys and signatures from their hex string representation
+ * back into binary format for cryptographic operations.
+ * 
+ * Example: "1a2b3c" → [0x1a, 0x2b, 0x3c]
+ * 
+ * @param {string} hex - Hexadecimal string (must have even length)
+ * @returns {ArrayBuffer} Binary data
  */
 function hexToBuffer(hex) {
     const bytes = new Uint8Array(hex.length / 2);
@@ -74,15 +123,57 @@ function openTab(tabName) {
 // ============================================================================
 // KEY GENERATION
 // ============================================================================
+// 
+// KEY GENERATION ALGORITHM (Ed25519):
+// ------------------------------------
+// The key generation process creates a mathematically linked key pair:
+// - PRIVATE KEY: A 32-byte secret seed that only the customer knows
+// - PUBLIC KEY: A 32-byte point on the elliptic curve, derived from private key
+// 
+// INTERNAL STEPS (handled by Web Crypto API):
+// 1. Generate 32 cryptographically random bytes (seed)
+//    - Uses hardware random number generator when available
+//    - Must be unpredictable for security
+// 
+// 2. Hash seed with SHA-512 to produce 64 bytes:
+//    h = SHA-512(seed) = [h[0], h[1], ..., h[63]]
+// 
+// 3. Apply "clamping" to first 32 bytes to create secret scalar 'a':
+//    - h[0]  &= 0xF8  (Clear bottom 3 bits: makes scalar divisible by 8)
+//    - h[31] &= 0x7F  (Clear top bit: ensures scalar < 2^255)
+//    - h[31] |= 0x40  (Set bit 254: ensures constant-time operation)
+//    This produces the clamped scalar 'a' used in signing.
+// 
+// 4. Compute public key by scalar multiplication on the curve:
+//    A = a × B
+//    Where B is the standard base point of Curve25519.
+//    This is a one-way operation: given A and B, computing 'a' is infeasible.
+// 
+// 5. Encode public key as 32 bytes using point compression.
+// 
+// SECURITY: The private key must be kept SECRET. Anyone with access
+// to the private key can create valid signatures for that customer.
+// 
+// IN CANTEEN CONTEXT: Each customer receives a unique key pair.
+// The private key is stored securely on the customer's device.
+// The public key is registered with the canteen system.
+// ============================================================================
 
 /**
- * Generate an Ed25519 key pair using Web Crypto API
+ * Generate an Ed25519 key pair for customer feedback signing
  * 
- * Process:
- * 1. Use crypto.subtle.generateKey() to create Ed25519 key pair
- * 2. Export keys to raw format
- * 3. Convert to hexadecimal for display
- * 4. Store in global state for easy use
+ * This function creates a new cryptographic key pair that allows:
+ * - Customer to SIGN their feedback (using private key)
+ * - Canteen system to VERIFY feedback authenticity (using public key)
+ * 
+ * The Web Crypto API handles all internal operations:
+ * - Cryptographically secure random seed generation
+ * - SHA-512 hashing of the seed
+ * - Scalar clamping for curve security
+ * - Elliptic curve scalar multiplication
+ * 
+ * @async
+ * @returns {void} Updates DOM with generated keys
  */
 async function generateKeys() {
     const output = document.getElementById('keygen-output');
@@ -177,20 +268,67 @@ async function generateKeys() {
 // ============================================================================
 // MESSAGE SIGNING
 // ============================================================================
+// 
+// SIGNING ALGORITHM (EdDSA):
+// --------------------------
+// The signing process creates a 64-byte digital signature that proves:
+// - The message was created by the holder of the private key
+// - The message has not been modified since signing
+// 
+// INPUT:
+// - message M: The customer feedback to sign (any length)
+// - private key seed: The customer's 32-byte secret
+// 
+// INTERNAL STEPS:
+// 1. Hash the private key seed:
+//    h = SHA-512(seed) = [first 32 bytes | last 32 bytes]
+//    First half (after clamping) = secret scalar 'a'
+//    Second half = prefix for nonce generation
+// 
+// 2. Generate DETERMINISTIC nonce 'r' (no random numbers needed!):
+//    r = SHA-512(prefix || M) mod L
+//    
+//    WHY DETERMINISTIC? This is a key innovation of EdDSA!
+//    - Prevents attacks from weak random number generators
+//    - Same message always produces same signature
+//    - Eliminates the Sony PS3 hack vulnerability (ECDSA with repeated nonce)
+// 
+// 3. Compute commitment point R:
+//    R = r × B (scalar multiplication of nonce with base point)
+//    This "commits" to the random nonce without revealing it.
+// 
+// 4. Compute challenge hash k:
+//    k = SHA-512(R || A || M) mod L
+//    Includes: commitment, public key, and message
+//    This binds the signature to all three components.
+// 
+// 5. Compute signature scalar S:
+//    S = (r + k × a) mod L
+//    Combines: nonce, challenge, and secret scalar
+//    This is the "response" that proves knowledge of private key.
+// 
+// 6. Output signature:
+//    σ = (R || S) = 64 bytes
+//    - R: 32 bytes (compressed point - the commitment)
+//    - S: 32 bytes (scalar - the response)
+// 
+// IN CANTEEN CONTEXT: Customer signs their feedback (rating, comments)
+// before submission. The signature proves they authored the feedback.
+// ============================================================================
 
 /**
- * Sign a message using Ed25519
+ * Sign customer feedback using Ed25519
  * 
- * Signing Process:
- * 1. Get the message as a UTF-8 encoded buffer
- * 2. Use the private key to sign the message
- * 3. The Web Crypto API handles:
- *    - Hashing the private key
- *    - Generating deterministic nonce
- *    - Computing commitment R
- *    - Computing challenge k
- *    - Computing response S
- * 4. Output signature (64 bytes = R || S)
+ * Creates a cryptographic signature that proves:
+ * - AUTHENTICATION: Feedback was created by this customer
+ * - INTEGRITY: Feedback has not been modified
+ * - NON-REPUDIATION: Customer cannot deny submitting this feedback
+ * 
+ * The signature is DETERMINISTIC - same feedback always produces
+ * the same signature, eliminating weak RNG vulnerabilities.
+ * 
+ * @async
+ * @returns {void} Updates DOM with signature result
  */
 async function signMessage() {
     const output = document.getElementById('sign-output');
@@ -320,18 +458,68 @@ async function signMessage() {
 // ============================================================================
 // SIGNATURE VERIFICATION
 // ============================================================================
+// 
+// VERIFICATION ALGORITHM (EdDSA):
+// --------------------------------
+// The verification process checks if a signature is valid for a given
+// message and public key. It returns VALID or INVALID.
+// 
+// INPUT:
+// - message M: The alleged original message
+// - signature σ = (R, S): The 64-byte signature to verify
+// - public key A: The signer's public key (32 bytes)
+// 
+// INTERNAL STEPS:
+// 1. Parse signature into components:
+//    - R: commitment point (first 32 bytes)
+//    - S: signature scalar (last 32 bytes)
+// 
+// 2. Validate inputs:
+//    - Check R is a valid point on the curve
+//    - Check S < L (valid scalar in the group)
+//    - Check A is a valid public key
+// 
+// 3. Recompute challenge hash k:
+//    k = SHA-512(R || A || M) mod L
+//    This must match the k used during signing.
+// 
+// 4. Verify the signature equation:
+//    S × B = R + k × A
+//    
+//    WHY THIS WORKS (mathematical proof):
+//    S × B = (r + k × a) × B          [by definition of S from signing]
+//          = r × B + k × a × B        [distributive property]
+//          = R + k × A               [since R = r×B and A = a×B]
+//    
+//    If the equation holds, the signature is VALID.
+//    An attacker cannot forge S without knowing 'a' (the secret scalar).
+// 
+// 5. Output:
+//    - VALID: Equation holds → signature is authentic
+//    - INVALID: Equation fails → message/signature/key mismatch
+// 
+// SECURITY ANALYSIS:
+// - If message was modified: k changes → equation fails → INVALID
+// - If signature was forged: Without 'a', correct S cannot be computed → INVALID
+// - If wrong public key: A is wrong → equation fails → INVALID
+// 
+// IN CANTEEN CONTEXT: The canteen system verifies each submitted
+// feedback signature using the customer's registered public key.
+// This ensures all feedback is authentic and unmodified.
+// ============================================================================
 
 /**
- * Verify an Ed25519 signature
+ * Verify customer feedback signature using Ed25519
  * 
- * Verification Process:
- * 1. Import the public key
- * 2. Decode the signature
- * 3. The Web Crypto API handles:
- *    - Decoding R and S components
- *    - Computing challenge k
- *    - Checking equation: S × BasePoint = R + k × PublicKey
- * 4. Return true if valid, false otherwise
+ * Checks if the feedback was actually signed by the claimed customer
+ * and has not been modified since signing.
+ * 
+ * Security properties verified:
+ * - AUTHENTICATION: Public key matches the signature creator
+ * - INTEGRITY: Message has not been altered
+ * 
+ * @async
+ * @returns {void} Updates DOM with verification result (VALID/INVALID)
  */
 async function verifySignature() {
     const output = document.getElementById('verify-output');
@@ -539,7 +727,7 @@ async function runDemo() {
         await appendDemo(output, '<span class="highlight">STEP 2: SIGNING A MESSAGE</span>');
         await appendDemo(output, '-'.repeat(70));
 
-        const message = 'This is a test message for EdDSA signature demonstration.';
+        const message = 'Customer Feedback - Canteen Services\nRating: 5/5 Stars\nDate: March 9, 2026\nComments: Excellent food quality and service!';
         await appendDemo(output, `Message: "${message}"`);
 
         const messageBuffer = new TextEncoder().encode(message);
@@ -571,7 +759,7 @@ async function runDemo() {
         await appendDemo(output, '<span class="highlight">STEP 4: TESTING WITH MODIFIED MESSAGE</span>');
         await appendDemo(output, '-'.repeat(70));
 
-        const tamperedMessage = 'This is a MODIFIED message for EdDSA signature demonstration.';
+        const tamperedMessage = 'Customer Feedback - Canteen Services\nRating: 1/5 Stars\nDate: March 9, 2026\nComments: Excellent food quality and service!';
         await appendDemo(output, `Modified Message: "${tamperedMessage}"`);
 
         const tamperedBuffer = new TextEncoder().encode(tamperedMessage);
@@ -589,9 +777,9 @@ async function runDemo() {
         await appendDemo(output, '-'.repeat(70));
 
         const messages = [
-            'First message',
-            'Second message',
-            'Third message with different content!'
+            'Feedback #1: Great lunch special today! Rating: 5/5',
+            'Feedback #2: The coffee could be hotter. Rating: 3/5',
+            'Feedback #3: Loved the new vegetarian options! Rating: 4/5'
         ];
 
         for (let i = 0; i < messages.length; i++) {
