@@ -1,0 +1,1286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EdDSA Presentation - Information Assurance</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0a0a0a;
+            color: #ffffff;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        .presentation {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+
+        .slide {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: none;
+            padding: 60px 80px;
+            background: linear-gradient(135deg, #0d1117 0%, #161b22 100%);
+            opacity: 0;
+            transition: opacity 0.5s ease;
+        }
+
+        .slide.active {
+            display: flex;
+            flex-direction: column;
+            opacity: 1;
+        }
+
+        .slide-number {
+            position: absolute;
+            bottom: 30px;
+            right: 40px;
+            font-size: 1em;
+            color: #8b949e;
+        }
+
+        .slide-title {
+            font-size: 3em;
+            font-weight: 700;
+            color: #58a6ff;
+            margin-bottom: 40px;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .slide-title i {
+            color: #79c0ff;
+        }
+
+        .slide-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+        }
+
+        .slide-content h2 {
+            font-size: 2em;
+            color: #79c0ff;
+            margin-bottom: 25px;
+        }
+
+        .slide-content p {
+            font-size: 1.4em;
+            line-height: 1.8;
+            color: #c9d1d9;
+            margin-bottom: 20px;
+        }
+
+        .slide-content ul {
+            list-style: none;
+            padding-left: 0;
+        }
+
+        .slide-content li {
+            font-size: 1.4em;
+            line-height: 2;
+            color: #c9d1d9;
+            padding-left: 40px;
+            position: relative;
+            margin-bottom: 15px;
+        }
+
+        .slide-content li::before {
+            content: '\f054';
+            font-family: 'Font Awesome 6 Free';
+            font-weight: 900;
+            position: absolute;
+            left: 0;
+            color: #58a6ff;
+            font-size: 0.8em;
+        }
+
+        .slide-content li i {
+            color: #58a6ff;
+            margin-right: 15px;
+            width: 30px;
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 50px;
+            flex: 1;
+        }
+
+        .grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 30px;
+            flex: 1;
+        }
+
+        .card {
+            background: rgba(88, 166, 255, 0.1);
+            border: 1px solid #30363d;
+            border-radius: 12px;
+            padding: 30px;
+            transition: all 0.3s ease;
+        }
+
+        .card:hover {
+            border-color: #58a6ff;
+            transform: translateY(-5px);
+            box-shadow: 0 10px 40px rgba(88, 166, 255, 0.2);
+        }
+
+        .card h3 {
+            font-size: 1.5em;
+            color: #58a6ff;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .card p, .card ul {
+            font-size: 1.1em;
+            color: #8b949e;
+            line-height: 1.6;
+        }
+
+        .card li {
+            font-size: 1em !important;
+            line-height: 1.8 !important;
+        }
+
+        .code-block {
+            background: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            padding: 25px;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 1.1em;
+            color: #79c0ff;
+            overflow-x: auto;
+            margin: 20px 0;
+        }
+
+        .code-block .keyword {
+            color: #ff7b72;
+        }
+
+        .code-block .function {
+            color: #d2a8ff;
+        }
+
+        .code-block .string {
+            color: #a5d6ff;
+        }
+
+        .code-block .comment {
+            color: #8b949e;
+        }
+
+        .code-block .number {
+            color: #79c0ff;
+        }
+
+        .highlight-box {
+            background: rgba(46, 160, 67, 0.15);
+            border: 1px solid #238636;
+            border-radius: 12px;
+            padding: 25px 35px;
+            margin: 20px 0;
+        }
+
+        .highlight-box.warning {
+            background: rgba(210, 153, 34, 0.15);
+            border-color: #d29922;
+        }
+
+        .highlight-box.info {
+            background: rgba(88, 166, 255, 0.15);
+            border-color: #58a6ff;
+        }
+
+        .math-formula {
+            font-family: 'Cambria Math', 'Times New Roman', serif;
+            font-size: 1.8em;
+            color: #d2a8ff;
+            text-align: center;
+            padding: 30px;
+            background: rgba(210, 168, 255, 0.1);
+            border-radius: 12px;
+            margin: 20px 0;
+        }
+
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+
+        .comparison-table th,
+        .comparison-table td {
+            padding: 15px 20px;
+            text-align: left;
+            border: 1px solid #30363d;
+            font-size: 1.1em;
+        }
+
+        .comparison-table th {
+            background: #1f6feb;
+            color: white;
+            font-weight: 600;
+        }
+
+        .comparison-table tr:nth-child(even) {
+            background: rgba(88, 166, 255, 0.05);
+        }
+
+        .comparison-table td.good {
+            color: #3fb950;
+        }
+
+        .comparison-table td.bad {
+            color: #f85149;
+        }
+
+        .title-slide {
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+
+        .title-slide h1 {
+            font-size: 4em;
+            color: #58a6ff;
+            margin-bottom: 20px;
+        }
+
+        .title-slide h2 {
+            font-size: 2em;
+            color: #79c0ff;
+            margin-bottom: 30px;
+            font-weight: 400;
+        }
+
+        .title-slide p {
+            font-size: 1.3em;
+            color: #8b949e;
+            margin-bottom: 10px;
+        }
+
+        .title-slide .subtitle {
+            font-size: 1.5em;
+            color: #c9d1d9;
+            margin-top: 50px;
+        }
+
+        .big-icon {
+            font-size: 8em;
+            color: #58a6ff;
+            margin-bottom: 40px;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.05); opacity: 0.8; }
+        }
+
+        .diagram {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 30px;
+            padding: 40px 0;
+        }
+
+        .diagram-box {
+            background: linear-gradient(135deg, #238636 0%, #1a6b2c 100%);
+            padding: 25px 40px;
+            border-radius: 12px;
+            text-align: center;
+            min-width: 180px;
+        }
+
+        .diagram-box.blue {
+            background: linear-gradient(135deg, #1f6feb 0%, #1958ba 100%);
+        }
+
+        .diagram-box.purple {
+            background: linear-gradient(135deg, #8957e5 0%, #6e40c9 100%);
+        }
+
+        .diagram-box.red {
+            background: linear-gradient(135deg, #da3633 0%, #b62324 100%);
+        }
+
+        .diagram-box h4 {
+            font-size: 1.2em;
+            margin-bottom: 8px;
+        }
+
+        .diagram-box p {
+            font-size: 0.9em;
+            opacity: 0.9;
+        }
+
+        .diagram-arrow {
+            font-size: 2em;
+            color: #58a6ff;
+        }
+
+        .navigation {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 15px;
+            z-index: 100;
+        }
+
+        .nav-btn {
+            background: #21262d;
+            border: 1px solid #30363d;
+            color: #c9d1d9;
+            padding: 12px 25px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1em;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .nav-btn:hover {
+            background: #1f6feb;
+            border-color: #1f6feb;
+            color: white;
+        }
+
+        .progress-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 4px;
+            background: #1f6feb;
+            transition: width 0.3s ease;
+            z-index: 100;
+        }
+
+        .demo-link {
+            display: inline-block;
+            background: #238636;
+            color: white;
+            padding: 15px 30px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-size: 1.2em;
+            margin-top: 20px;
+            transition: all 0.3s ease;
+        }
+
+        .demo-link:hover {
+            background: #2ea043;
+            transform: translateY(-3px);
+            box-shadow: 0 5px 20px rgba(46, 160, 67, 0.3);
+        }
+
+        .demo-link i {
+            margin-right: 10px;
+        }
+
+        .timeline {
+            position: relative;
+            padding-left: 40px;
+        }
+
+        .timeline::before {
+            content: '';
+            position: absolute;
+            left: 15px;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: #30363d;
+        }
+
+        .timeline-item {
+            position: relative;
+            padding-bottom: 30px;
+        }
+
+        .timeline-item::before {
+            content: '';
+            position: absolute;
+            left: -32px;
+            top: 5px;
+            width: 16px;
+            height: 16px;
+            background: #1f6feb;
+            border-radius: 50%;
+            border: 3px solid #0d1117;
+        }
+
+        .timeline-item h4 {
+            color: #58a6ff;
+            font-size: 1.2em;
+            margin-bottom: 8px;
+        }
+
+        .timeline-item p {
+            color: #8b949e;
+            font-size: 1.1em;
+        }
+
+        .reference-list {
+            background: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            padding: 25px 30px;
+        }
+
+        .reference-list li {
+            font-size: 1em !important;
+            color: #8b949e;
+            margin-bottom: 15px;
+        }
+
+        .reference-list a {
+            color: #58a6ff;
+        }
+
+        .key-point {
+            font-size: 1.8em !important;
+            color: #58a6ff !important;
+            font-weight: 600;
+            text-align: center;
+            padding: 40px;
+        }
+
+        @media (max-width: 1200px) {
+            .slide {
+                padding: 40px 50px;
+            }
+            .slide-title {
+                font-size: 2.2em;
+            }
+            .slide-content p, .slide-content li {
+                font-size: 1.2em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="progress-bar" id="progressBar"></div>
+    
+    <div class="presentation" id="presentation">
+        
+        <!-- Slide 1: Title -->
+        <div class="slide title-slide active" data-slide="1">
+            <i class="fas fa-shield-alt big-icon"></i>
+            <h1>EdDSA</h1>
+            <h2>Edwards-curve Digital Signature Algorithm</h2>
+            <p class="subtitle">A Modern Approach to Digital Signatures</p>
+            <p style="margin-top: 40px;">Information Assurance</p>
+            <p>March 9, 2026</p>
+            <span class="slide-number">1 / 20</span>
+        </div>
+
+        <!-- Slide 2: Agenda -->
+        <div class="slide" data-slide="2">
+            <div class="slide-title"><i class="fas fa-list"></i>Presentation Agenda</div>
+            <div class="slide-content">
+                <div class="grid-2">
+                    <div>
+                        <ul>
+                            <li><i class="fas fa-info-circle"></i>Introduction to Digital Signatures</li>
+                            <li><i class="fas fa-history"></i>History and Background of EdDSA</li>
+                            <li><i class="fas fa-square-root-alt"></i>Mathematical Foundation</li>
+                            <li><i class="fas fa-cogs"></i>How EdDSA Works</li>
+                            <li><i class="fas fa-key"></i>Key Generation Process</li>
+                        </ul>
+                    </div>
+                    <div>
+                        <ul>
+                            <li><i class="fas fa-signature"></i>Signing Process</li>
+                            <li><i class="fas fa-check-circle"></i>Verification Process</li>
+                            <li><i class="fas fa-shield-alt"></i>Strengths of EdDSA</li>
+                            <li><i class="fas fa-exclamation-triangle"></i>Limitations</li>
+                            <li><i class="fas fa-globe"></i>Real-World Applications</li>
+                            <li><i class="fas fa-desktop"></i>Live Demo</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <span class="slide-number">2 / 20</span>
+        </div>
+
+        <!-- Slide 3: What is Digital Signature -->
+        <div class="slide" data-slide="3">
+            <div class="slide-title"><i class="fas fa-file-signature"></i>What is a Digital Signature?</div>
+            <div class="slide-content">
+                <p>A digital signature is a mathematical scheme for verifying the authenticity of digital messages or documents.</p>
+                
+                <div class="grid-3" style="margin-top: 30px;">
+                    <div class="card">
+                        <h3><i class="fas fa-user-check"></i>Authentication</h3>
+                        <p>Proves the identity of the signer. Only the holder of the private key can create a valid signature.</p>
+                    </div>
+                    <div class="card">
+                        <h3><i class="fas fa-fingerprint"></i>Integrity</h3>
+                        <p>Ensures the message has not been altered. Any modification invalidates the signature.</p>
+                    </div>
+                    <div class="card">
+                        <h3><i class="fas fa-gavel"></i>Non-Repudiation</h3>
+                        <p>The signer cannot deny having signed. Provides legal accountability.</p>
+                    </div>
+                </div>
+
+                <div class="highlight-box info" style="margin-top: 30px;">
+                    <p style="margin: 0;"><i class="fas fa-lightbulb"></i> <strong>Analogy:</strong> Think of it like a handwritten signature, but mathematically impossible to forge!</p>
+                </div>
+            </div>
+            <span class="slide-number">3 / 20</span>
+        </div>
+
+        <!-- Slide 4: History -->
+        <div class="slide" data-slide="4">
+            <div class="slide-title"><i class="fas fa-history"></i>History of EdDSA</div>
+            <div class="slide-content">
+                <div class="grid-2">
+                    <div class="timeline">
+                        <div class="timeline-item">
+                            <h4>2005</h4>
+                            <p>Daniel J. Bernstein designs Curve25519</p>
+                        </div>
+                        <div class="timeline-item">
+                            <h4>2008</h4>
+                            <p>Edwards curves introduced for cryptography</p>
+                        </div>
+                        <div class="timeline-item">
+                            <h4>2011</h4>
+                            <p>Ed25519 published by Bernstein et al.</p>
+                        </div>
+                        <div class="timeline-item">
+                            <h4>2017</h4>
+                            <p>EdDSA standardized in RFC 8032</p>
+                        </div>
+                        <div class="timeline-item">
+                            <h4>2020+</h4>
+                            <p>Widely adopted in production systems</p>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="card" style="height: 100%;">
+                            <h3><i class="fas fa-user-tie"></i>Key Contributors</h3>
+                            <ul style="margin-top: 20px;">
+                                <li><strong>Daniel J. Bernstein</strong> - Creator of Curve25519</li>
+                                <li><strong>Niels Duif</strong> - Co-author</li>
+                                <li><strong>Tanja Lange</strong> - Co-author</li>
+                                <li><strong>Peter Schwabe</strong> - Co-author</li>
+                                <li><strong>Bo-Yin Yang</strong> - Co-author</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <span class="slide-number">4 / 20</span>
+        </div>
+
+        <!-- Slide 5: Mathematical Foundation -->
+        <div class="slide" data-slide="5">
+            <div class="slide-title"><i class="fas fa-square-root-alt"></i>Mathematical Foundation</div>
+            <div class="slide-content">
+                <h2>Elliptic Curve Cryptography (ECC)</h2>
+                
+                <p>EdDSA is built on the mathematics of elliptic curves over finite fields.</p>
+                
+                <div class="math-formula">
+                    <strong>Twisted Edwards Curve:</strong><br><br>
+                    -x² + y² = 1 + d·x²·y²
+                </div>
+
+                <div class="grid-2" style="margin-top: 20px;">
+                    <div class="card">
+                        <h3><i class="fas fa-infinity"></i>Finite Field</h3>
+                        <p>All operations performed modulo prime p = 2²⁵⁵ - 19</p>
+                        <p style="margin-top: 10px; font-family: monospace; color: #79c0ff;">
+                            p ≈ 5.7 × 10⁷⁶
+                        </p>
+                    </div>
+                    <div class="card">
+                        <h3><i class="fas fa-lock"></i>Security Basis</h3>
+                        <p><strong>ECDLP</strong> - Elliptic Curve Discrete Logarithm Problem</p>
+                        <p style="margin-top: 10px;">Given A = a·B, finding 'a' is computationally infeasible.</p>
+                    </div>
+                </div>
+            </div>
+            <span class="slide-number">5 / 20</span>
+        </div>
+
+        <!-- Slide 6: Ed25519 Parameters -->
+        <div class="slide" data-slide="6">
+            <div class="slide-title"><i class="fas fa-cogs"></i>Ed25519 Parameters</div>
+            <div class="slide-content">
+                <table class="comparison-table">
+                    <tr>
+                        <th>Parameter</th>
+                        <th>Value</th>
+                        <th>Description</th>
+                    </tr>
+                    <tr>
+                        <td><strong>Prime (p)</strong></td>
+                        <td>2²⁵⁵ - 19</td>
+                        <td>Field modulus</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Curve Order (L)</strong></td>
+                        <td>2²⁵² + 27742317777372353535851937790883648493</td>
+                        <td>Number of points on curve</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Cofactor (c)</strong></td>
+                        <td>8</td>
+                        <td>For subgroup security</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Private Key</strong></td>
+                        <td>32 bytes (256 bits)</td>
+                        <td>Secret scalar</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Public Key</strong></td>
+                        <td>32 bytes (256 bits)</td>
+                        <td>Compressed point</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Signature</strong></td>
+                        <td>64 bytes (512 bits)</td>
+                        <td>R || S components</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Security Level</strong></td>
+                        <td>~128 bits</td>
+                        <td>Equivalent to AES-128</td>
+                    </tr>
+                </table>
+            </div>
+            <span class="slide-number">6 / 20</span>
+        </div>
+
+        <!-- Slide 7: How EdDSA Works Overview -->
+        <div class="slide" data-slide="7">
+            <div class="slide-title"><i class="fas fa-project-diagram"></i>How EdDSA Works</div>
+            <div class="slide-content">
+                <p style="text-align: center;">EdDSA consists of three main operations:</p>
+                
+                <div class="diagram">
+                    <div class="diagram-box blue">
+                        <h4><i class="fas fa-key"></i> Key Generation</h4>
+                        <p>Create key pair</p>
+                    </div>
+                    <i class="fas fa-arrow-right diagram-arrow"></i>
+                    <div class="diagram-box purple">
+                        <h4><i class="fas fa-pen"></i> Signing</h4>
+                        <p>Create signature</p>
+                    </div>
+                    <i class="fas fa-arrow-right diagram-arrow"></i>
+                    <div class="diagram-box">
+                        <h4><i class="fas fa-check"></i> Verification</h4>
+                        <p>Validate signature</p>
+                    </div>
+                </div>
+
+                <div class="highlight-box info">
+                    <p style="margin: 0;"><strong>Key Insight:</strong> EdDSA is <em>deterministic</em> — the same message always produces the same signature. This eliminates vulnerabilities from weak random number generators!</p>
+                </div>
+            </div>
+            <span class="slide-number">7 / 20</span>
+        </div>
+
+        <!-- Slide 8: Key Generation -->
+        <div class="slide" data-slide="8">
+            <div class="slide-title"><i class="fas fa-key"></i>Key Generation Process</div>
+            <div class="slide-content">
+                <div class="grid-2">
+                    <div>
+                        <h2>Steps:</h2>
+                        <div class="timeline" style="margin-top: 20px;">
+                            <div class="timeline-item">
+                                <h4>Step 1: Generate Seed</h4>
+                                <p>Create 32 random bytes (private key seed)</p>
+                            </div>
+                            <div class="timeline-item">
+                                <h4>Step 2: Hash Seed</h4>
+                                <p>Hash with SHA-512 → 64 bytes</p>
+                            </div>
+                            <div class="timeline-item">
+                                <h4>Step 3: Clamp Scalar</h4>
+                                <p>Apply bit manipulation to first 32 bytes</p>
+                            </div>
+                            <div class="timeline-item">
+                                <h4>Step 4: Compute Public Key</h4>
+                                <p>A = a × B (scalar multiplication)</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="code-block">
+<span class="comment">// Clamping process</span>
+hash[0] &= <span class="number">0xF8</span>;  <span class="comment">// Clear bottom 3 bits</span>
+hash[31] &= <span class="number">0x7F</span>; <span class="comment">// Clear top bit</span>
+hash[31] |= <span class="number">0x40</span>; <span class="comment">// Set bit 254</span>
+
+<span class="comment">// Compute public key</span>
+<span class="keyword">const</span> publicKey = scalarMult(a, B);
+                        </div>
+                        <div class="highlight-box" style="margin-top: 20px;">
+                            <p style="margin: 0;"><strong>Why Clamp?</strong></p>
+                            <ul style="margin-top: 10px;">
+                                <li>Ensures scalar is in correct range</li>
+                                <li>Prevents small subgroup attacks</li>
+                                <li>Makes timing attacks harder</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <span class="slide-number">8 / 20</span>
+        </div>
+
+        <!-- Slide 9: Signing Process -->
+        <div class="slide" data-slide="9">
+            <div class="slide-title"><i class="fas fa-signature"></i>Signing Process</div>
+            <div class="slide-content">
+                <div class="grid-2">
+                    <div>
+                        <h2>Algorithm:</h2>
+                        <div class="timeline" style="margin-top: 15px;">
+                            <div class="timeline-item">
+                                <h4>1. Generate Nonce</h4>
+                                <p>r = H(hash_suffix || M) mod L</p>
+                            </div>
+                            <div class="timeline-item">
+                                <h4>2. Compute Commitment</h4>
+                                <p>R = r × B (point on curve)</p>
+                            </div>
+                            <div class="timeline-item">
+                                <h4>3. Compute Challenge</h4>
+                                <p>k = H(R || A || M) mod L</p>
+                            </div>
+                            <div class="timeline-item">
+                                <h4>4. Compute Response</h4>
+                                <p>S = (r + k × a) mod L</p>
+                            </div>
+                            <div class="timeline-item">
+                                <h4>5. Output Signature</h4>
+                                <p>σ = (R, S)</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="math-formula">
+                            <strong>Signature:</strong><br><br>
+                            σ = (R, S)<br>
+                            where<br>
+                            R = r × B<br>
+                            S = r + k × a
+                        </div>
+                        <div class="highlight-box info" style="margin-top: 15px;">
+                            <p style="margin: 0;"><strong>Deterministic Nonce:</strong><br>
+                            No random number needed! Nonce is derived from private key and message.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <span class="slide-number">9 / 20</span>
+        </div>
+
+        <!-- Slide 10: Verification Process -->
+        <div class="slide" data-slide="10">
+            <div class="slide-title"><i class="fas fa-check-circle"></i>Verification Process</div>
+            <div class="slide-content">
+                <p>Given: Message M, Signature (R, S), Public Key A</p>
+                
+                <div class="diagram" style="margin: 30px 0;">
+                    <div class="diagram-box blue">
+                        <h4>Compute k</h4>
+                        <p>k = H(R || A || M)</p>
+                    </div>
+                    <i class="fas fa-arrow-right diagram-arrow"></i>
+                    <div class="diagram-box purple">
+                        <h4>Check Equation</h4>
+                        <p>S × B = R + k × A</p>
+                    </div>
+                    <i class="fas fa-arrow-right diagram-arrow"></i>
+                    <div class="diagram-box">
+                        <h4>Result</h4>
+                        <p>Valid / Invalid</p>
+                    </div>
+                </div>
+
+                <div class="math-formula">
+                    <strong>Verification Equation:</strong><br><br>
+                    S × B = R + k × A
+                </div>
+
+                <div class="highlight-box" style="margin-top: 20px;">
+                    <p style="margin: 0;"><strong>Why does this work?</strong><br>
+                    S × B = (r + k × a) × B = r × B + k × a × B = R + k × A ✓</p>
+                </div>
+            </div>
+            <span class="slide-number">10 / 20</span>
+        </div>
+
+        <!-- Slide 11: Strengths -->
+        <div class="slide" data-slide="11">
+            <div class="slide-title"><i class="fas fa-shield-alt"></i>Strengths of EdDSA</div>
+            <div class="slide-content">
+                <div class="grid-2">
+                    <div>
+                        <div class="card" style="margin-bottom: 20px;">
+                            <h3><i class="fas fa-bolt"></i>Fast Performance</h3>
+                            <p>One of the fastest signature schemes available. Highly optimized for modern CPUs.</p>
+                        </div>
+                        <div class="card" style="margin-bottom: 20px;">
+                            <h3><i class="fas fa-compress"></i>Compact Sizes</h3>
+                            <p>32-byte keys, 64-byte signatures. Much smaller than RSA (256+ bytes).</p>
+                        </div>
+                        <div class="card">
+                            <h3><i class="fas fa-dice"></i>No Random Numbers</h3>
+                            <p>Deterministic signing eliminates weak RNG vulnerabilities (e.g., Sony PS3 hack).</p>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="card" style="margin-bottom: 20px;">
+                            <h3><i class="fas fa-clock"></i>Constant-Time</h3>
+                            <p>Operations run in constant time, resisting timing side-channel attacks.</p>
+                        </div>
+                        <div class="card" style="margin-bottom: 20px;">
+                            <h3><i class="fas fa-code"></i>Simple Implementation</h3>
+                            <p>Complete formula with no edge cases. Easier to implement correctly.</p>
+                        </div>
+                        <div class="card">
+                            <h3><i class="fas fa-lock"></i>Strong Security</h3>
+                            <p>~128-bit security level. Based on well-studied mathematical problems.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <span class="slide-number">11 / 20</span>
+        </div>
+
+        <!-- Slide 12: Weaknesses / Limitations -->
+        <div class="slide" data-slide="12">
+            <div class="slide-title"><i class="fas fa-exclamation-triangle"></i>Limitations of EdDSA</div>
+            <div class="slide-content">
+                <div class="grid-2">
+                    <div>
+                        <div class="card" style="margin-bottom: 20px; border-color: #d29922;">
+                            <h3><i class="fas fa-history" style="color: #d29922;"></i>No Forward Secrecy</h3>
+                            <p>Compromised private key affects all past signatures. Use key agreement (X25519) for encrypted communication.</p>
+                        </div>
+                        <div class="card" style="margin-bottom: 20px; border-color: #d29922;">
+                            <h3><i class="fas fa-redo" style="color: #d29922;"></i>No Built-in Timestamps</h3>
+                            <p>Signatures don't include time. Application must add timestamps to prevent replay attacks.</p>
+                        </div>
+                        <div class="card" style="border-color: #d29922;">
+                            <h3><i class="fas fa-robot" style="color: #d29922;"></i>Quantum Vulnerable</h3>
+                            <p>Like all ECC, vulnerable to quantum computers (Shor's algorithm). Post-quantum alternatives being developed.</p>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="card" style="margin-bottom: 20px; border-color: #d29922;">
+                            <h3><i class="fas fa-certificate" style="color: #d29922;"></i>Trust Distribution</h3>
+                            <p>Requires trusted public key distribution. Need PKI or web of trust for verification.</p>
+                        </div>
+                        <div class="card" style="margin-bottom: 20px; border-color: #d29922;">
+                            <h3><i class="fas fa-memory" style="color: #d29922;"></i>Not for Encryption</h3>
+                            <p>EdDSA is for signatures only. For encryption, use separate algorithms (X25519 + symmetric).</p>
+                        </div>
+                        <div class="highlight-box warning" style="margin-top: 20px;">
+                            <p style="margin: 0;"><strong>Key Point:</strong> These are manageable limitations, not fundamental flaws. EdDSA remains highly secure for its intended purpose.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <span class="slide-number">12 / 20</span>
+        </div>
+
+        <!-- Slide 13: Comparison with RSA -->
+        <div class="slide" data-slide="13">
+            <div class="slide-title"><i class="fas fa-balance-scale"></i>EdDSA vs RSA</div>
+            <div class="slide-content">
+                <table class="comparison-table">
+                    <tr>
+                        <th>Feature</th>
+                        <th>EdDSA (Ed25519)</th>
+                        <th>RSA-2048</th>
+                    </tr>
+                    <tr>
+                        <td>Security Level</td>
+                        <td class="good">~128 bits</td>
+                        <td>~112 bits</td>
+                    </tr>
+                    <tr>
+                        <td>Private Key Size</td>
+                        <td class="good">32 bytes</td>
+                        <td>256 bytes</td>
+                    </tr>
+                    <tr>
+                        <td>Public Key Size</td>
+                        <td class="good">32 bytes</td>
+                        <td>256 bytes</td>
+                    </tr>
+                    <tr>
+                        <td>Signature Size</td>
+                        <td class="good">64 bytes</td>
+                        <td>256 bytes</td>
+                    </tr>
+                    <tr>
+                        <td>Signing Speed</td>
+                        <td class="good">Very Fast</td>
+                        <td>Slow</td>
+                    </tr>
+                    <tr>
+                        <td>Verification Speed</td>
+                        <td class="good">Fast</td>
+                        <td>Fast</td>
+                    </tr>
+                    <tr>
+                        <td>Side-Channel Resistance</td>
+                        <td class="good">High (constant-time)</td>
+                        <td class="bad">Low (requires care)</td>
+                    </tr>
+                    <tr>
+                        <td>RNG Required for Signing</td>
+                        <td class="good">No (deterministic)</td>
+                        <td class="bad">Yes</td>
+                    </tr>
+                </table>
+            </div>
+            <span class="slide-number">13 / 20</span>
+        </div>
+
+        <!-- Slide 14: Real-World Applications -->
+        <div class="slide" data-slide="14">
+            <div class="slide-title"><i class="fas fa-globe"></i>Real-World Applications</div>
+            <div class="slide-content">
+                <div class="grid-3">
+                    <div class="card">
+                        <h3><i class="fas fa-server"></i>SSH</h3>
+                        <p>OpenSSH uses Ed25519 as the default key type since version 6.5 (2014).</p>
+                    </div>
+                    <div class="card">
+                        <h3><i class="fas fa-lock"></i>TLS/SSL</h3>
+                        <p>Supported in TLS 1.3 for certificate signatures and authentication.</p>
+                    </div>
+                    <div class="card">
+                        <h3><i class="fab fa-bitcoin"></i>Cryptocurrency</h3>
+                        <p>Used in Bitcoin (Taproot), Monero, Stellar, Cardano, and more.</p>
+                    </div>
+                    <div class="card">
+                        <h3><i class="fas fa-comment-dots"></i>Signal Protocol</h3>
+                        <p>Ed25519 for identity keys in Signal, WhatsApp, Facebook Messenger.</p>
+                    </div>
+                    <div class="card">
+                        <h3><i class="fas fa-cube"></i>Package Signing</h3>
+                        <p>Used by apt, npm, pip, and other package managers for verification.</p>
+                    </div>
+                    <div class="card">
+                        <h3><i class="fab fa-git-alt"></i>Git Commits</h3>
+                        <p>Sign commits with Ed25519 keys for verified commits on GitHub/GitLab.</p>
+                    </div>
+                </div>
+
+                <div class="highlight-box" style="margin-top: 30px;">
+                    <p style="margin: 0;"><i class="fas fa-chart-line"></i> <strong>Adoption is growing rapidly:</strong> Ed25519 is becoming the default choice for new cryptographic systems.</p>
+                </div>
+            </div>
+            <span class="slide-number">14 / 20</span>
+        </div>
+
+        <!-- Slide 15: Security Analysis -->
+        <div class="slide" data-slide="15">
+            <div class="slide-title"><i class="fas fa-search"></i>Security Analysis</div>
+            <div class="slide-content">
+                <div class="grid-2">
+                    <div>
+                        <h2>Attack Resistance</h2>
+                        <table class="comparison-table" style="margin-top: 20px;">
+                            <tr>
+                                <th>Attack Type</th>
+                                <th>Status</th>
+                            </tr>
+                            <tr>
+                                <td>Key Recovery</td>
+                                <td class="good"><i class="fas fa-shield-alt"></i> Protected (ECDLP)</td>
+                            </tr>
+                            <tr>
+                                <td>Forgery</td>
+                                <td class="good"><i class="fas fa-shield-alt"></i> Strongly Unforgeable</td>
+                            </tr>
+                            <tr>
+                                <td>Timing Attacks</td>
+                                <td class="good"><i class="fas fa-shield-alt"></i> Constant-time</td>
+                            </tr>
+                            <tr>
+                                <td>Nonce Reuse</td>
+                                <td class="good"><i class="fas fa-shield-alt"></i> Deterministic</td>
+                            </tr>
+                            <tr>
+                                <td>Small Subgroup</td>
+                                <td class="good"><i class="fas fa-shield-alt"></i> Clamping</td>
+                            </tr>
+                        </table>
+                    </div>
+                    <div>
+                        <div class="highlight-box" style="margin-bottom: 20px;">
+                            <h3 style="color: #3fb950;"><i class="fas fa-check-circle"></i> SUF-CMA Secure</h3>
+                            <p>Strongly Unforgeable under Chosen Message Attack - the gold standard for digital signatures.</p>
+                        </div>
+                        <div class="card">
+                            <h3><i class="fas fa-calculator"></i>Time to Break</h3>
+                            <p>With 128-bit security, breaking requires:</p>
+                            <p style="font-size: 1.4em; color: #79c0ff; text-align: center; margin-top: 15px;">
+                                2¹²⁸ operations<br>
+                                ≈ 10²⁴ years<br>
+                                (with today's computers)
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <span class="slide-number">15 / 20</span>
+        </div>
+
+        <!-- Slide 16: Demo Introduction -->
+        <div class="slide" data-slide="16">
+            <div class="slide-title"><i class="fas fa-desktop"></i>Live Demonstration</div>
+            <div class="slide-content">
+                <p class="key-point">Let's see EdDSA in action!</p>
+                
+                <div class="diagram">
+                    <div class="diagram-box blue">
+                        <h4><i class="fas fa-key"></i></h4>
+                        <p>Generate Keys</p>
+                    </div>
+                    <i class="fas fa-arrow-right diagram-arrow"></i>
+                    <div class="diagram-box purple">
+                        <h4><i class="fas fa-pen"></i></h4>
+                        <p>Sign Message</p>
+                    </div>
+                    <i class="fas fa-arrow-right diagram-arrow"></i>
+                    <div class="diagram-box">
+                        <h4><i class="fas fa-check"></i></h4>
+                        <p>Verify</p>
+                    </div>
+                    <i class="fas fa-arrow-right diagram-arrow"></i>
+                    <div class="diagram-box red">
+                        <h4><i class="fas fa-times"></i></h4>
+                        <p>Test Tampering</p>
+                    </div>
+                </div>
+
+                <div style="text-align: center; margin-top: 40px;">
+                    <a href="index.html" target="_blank" class="demo-link">
+                        <i class="fas fa-external-link-alt"></i> Launch Interactive Demo
+                    </a>
+                </div>
+
+                <div class="highlight-box info" style="margin-top: 30px;">
+                    <p style="margin: 0;"><i class="fas fa-info-circle"></i> The demo shows real EdDSA operations using the Web Crypto API (Ed25519).</p>
+                </div>
+            </div>
+            <span class="slide-number">16 / 20</span>
+        </div>
+
+        <!-- Slide 17: Code Example -->
+        <div class="slide" data-slide="17">
+            <div class="slide-title"><i class="fas fa-code"></i>Implementation Example</div>
+            <div class="slide-content">
+                <div class="code-block" style="font-size: 1em;">
+<span class="comment">// EdDSA Key Generation, Signing, and Verification (JavaScript)</span>
+
+<span class="comment">// 1. Generate Key Pair</span>
+<span class="keyword">const</span> keyPair = <span class="keyword">await</span> crypto.subtle.<span class="function">generateKey</span>(
+    { <span class="string">name</span>: <span class="string">'Ed25519'</span> },
+    <span class="keyword">true</span>,
+    [<span class="string">'sign'</span>, <span class="string">'verify'</span>]
+);
+
+<span class="comment">// 2. Sign a Message</span>
+<span class="keyword">const</span> message = <span class="keyword">new</span> TextEncoder().<span class="function">encode</span>(<span class="string">'Hello, World!'</span>);
+<span class="keyword">const</span> signature = <span class="keyword">await</span> crypto.subtle.<span class="function">sign</span>(
+    { <span class="string">name</span>: <span class="string">'Ed25519'</span> },
+    keyPair.privateKey,
+    message
+);
+
+<span class="comment">// 3. Verify the Signature</span>
+<span class="keyword">const</span> isValid = <span class="keyword">await</span> crypto.subtle.<span class="function">verify</span>(
+    { <span class="string">name</span>: <span class="string">'Ed25519'</span> },
+    keyPair.publicKey,
+    signature,
+    message
+);
+
+console.<span class="function">log</span>(<span class="string">'Signature valid:'</span>, isValid); <span class="comment">// true</span>
+                </div>
+            </div>
+            <span class="slide-number">17 / 20</span>
+        </div>
+
+        <!-- Slide 18: Key Takeaways -->
+        <div class="slide" data-slide="18">
+            <div class="slide-title"><i class="fas fa-lightbulb"></i>Key Takeaways</div>
+            <div class="slide-content">
+                <div class="grid-2">
+                    <div>
+                        <ul>
+                            <li>EdDSA (Ed25519) is a <strong>modern, fast, and secure</strong> digital signature algorithm</li>
+                            <li>Based on <strong>elliptic curve cryptography</strong> over twisted Edwards curves</li>
+                            <li>Provides <strong>~128-bit security</strong> with compact 32-byte keys</li>
+                            <li><strong>Deterministic signing</strong> eliminates RNG vulnerabilities</li>
+                            <li><strong>Constant-time</strong> operations resist side-channel attacks</li>
+                        </ul>
+                    </div>
+                    <div>
+                        <ul>
+                            <li>Ensures <strong>authentication</strong>, <strong>integrity</strong>, and <strong>non-repudiation</strong></li>
+                            <li>Used in <strong>SSH, TLS, cryptocurrencies, messaging apps</strong></li>
+                            <li>Superior to RSA in <strong>speed, size, and security</strong></li>
+                            <li>Standardized in <strong>RFC 8032</strong></li>
+                            <li>The <strong>recommended choice</strong> for new cryptographic systems</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="highlight-box" style="margin-top: 40px; text-align: center;">
+                    <p style="margin: 0; font-size: 1.3em;"><strong>"EdDSA represents the state of the art in digital signature technology."</strong></p>
+                </div>
+            </div>
+            <span class="slide-number">18 / 20</span>
+        </div>
+
+        <!-- Slide 19: References -->
+        <div class="slide" data-slide="19">
+            <div class="slide-title"><i class="fas fa-book"></i>References</div>
+            <div class="slide-content">
+                <div class="reference-list">
+                    <ul>
+                        <li><strong>[1] RFC 8032</strong> - "Edwards-Curve Digital Signature Algorithm (EdDSA)"<br>
+                            <a href="https://tools.ietf.org/html/rfc8032">https://tools.ietf.org/html/rfc8032</a></li>
+                        
+                        <li><strong>[2] Bernstein, D.J., et al. (2011)</strong> - "High-speed high-security signatures"<br>
+                            <a href="https://ed25519.cr.yp.to/ed25519-20110926.pdf">https://ed25519.cr.yp.to/ed25519-20110926.pdf</a></li>
+                        
+                        <li><strong>[3] Bernstein, D.J. (2006)</strong> - "Curve25519: new Diffie-Hellman speed records"<br>
+                            <a href="https://cr.yp.to/ecdh/curve25519-20060209.pdf">https://cr.yp.to/ecdh/curve25519-20060209.pdf</a></li>
+                        
+                        <li><strong>[4] SafeCurves</strong> - Choosing safe curves for elliptic-curve cryptography<br>
+                            <a href="https://safecurves.cr.yp.to/">https://safecurves.cr.yp.to/</a></li>
+                        
+                        <li><strong>[5] Ed25519 Website</strong> - Official Ed25519 documentation<br>
+                            <a href="https://ed25519.cr.yp.to/">https://ed25519.cr.yp.to/</a></li>
+                        
+                        <li><strong>[6] NIST SP 800-186</strong> - "Recommendations for Discrete Logarithm-based Cryptography"<br>
+                            <a href="https://csrc.nist.gov/publications/detail/sp/800-186/final">https://csrc.nist.gov/publications/detail/sp/800-186/final</a></li>
+                    </ul>
+                </div>
+            </div>
+            <span class="slide-number">19 / 20</span>
+        </div>
+
+        <!-- Slide 20: Q&A -->
+        <div class="slide title-slide" data-slide="20">
+            <i class="fas fa-comments big-icon"></i>
+            <h1>Questions?</h1>
+            <h2>Thank you for your attention!</h2>
+            <p class="subtitle" style="margin-top: 40px;">
+                <i class="fas fa-desktop"></i> Interactive Demo Available
+            </p>
+            <a href="index.html" target="_blank" class="demo-link" style="margin-top: 30px;">
+                <i class="fas fa-play-circle"></i> Try the EdDSA Demo
+            </a>
+            <span class="slide-number">20 / 20</span>
+        </div>
+
+    </div>
+
+    <div class="navigation">
+        <button class="nav-btn" onclick="prevSlide()"><i class="fas fa-arrow-left"></i> Previous</button>
+        <button class="nav-btn" onclick="nextSlide()">Next <i class="fas fa-arrow-right"></i></button>
+    </div>
+
+    <script>
+        let currentSlide = 1;
+        const totalSlides = 20;
+
+        function showSlide(n) {
+            // Bounds checking
+            if (n < 1) n = 1;
+            if (n > totalSlides) n = totalSlides;
+            
+            currentSlide = n;
+            
+            // Hide all slides
+            document.querySelectorAll('.slide').forEach(slide => {
+                slide.classList.remove('active');
+            });
+            
+            // Show current slide
+            document.querySelector(`[data-slide="${n}"]`).classList.add('active');
+            
+            // Update progress bar
+            const progress = (n / totalSlides) * 100;
+            document.getElementById('progressBar').style.width = progress + '%';
+        }
+
+        function nextSlide() {
+            showSlide(currentSlide + 1);
+        }
+
+        function prevSlide() {
+            showSlide(currentSlide - 1);
+        }
+
+        // Keyboard navigation
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') {
+                e.preventDefault();
+                nextSlide();
+            } else if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                prevSlide();
+            } else if (e.key === 'Home') {
+                e.preventDefault();
+                showSlide(1);
+            } else if (e.key === 'End') {
+                e.preventDefault();
+                showSlide(totalSlides);
+            }
+        });
+
+        // Initialize
+        showSlide(1);
+    </script>
+</body>
+</html>
